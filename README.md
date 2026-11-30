@@ -100,6 +100,22 @@ Training is seeded and deterministic on a given GPU and software stack; across h
 retrained ensemble reproduces the reported results statistically rather than bit for bit, which is why the trained
 weights are released.
 
+## Candidate schedules
+
+`hmcwm/candidates.py` is the generator that built the eight candidate schedules of every HMC-Bench decision point and
+of the closed-loop experiments. From the dispatches that are feasible at a decision point it builds K candidates over
+a T-slot horizon that differ in the worker and transport mode assigned to a target operation, in its start time, in
+whether a fatigued worker rests first, and in which operations run concurrently (Appendix of the paper).
+`plan_tensors` converts a candidate into the schedule tensors that HMC-WM reads, so new candidate sets can be
+evaluated with the released models:
+
+```bash
+python scripts/candidates_example.py
+```
+
+`generate_with_fallback` reproduces the rolling-horizon use in the closed-loop experiments (no target operation first,
+then each feasible operation as target, with sets of 8, 6 and 4 candidates).
+
 ## Code overview
 
 | Module | Content |
@@ -109,9 +125,11 @@ weights are released.
 | `hmcwm/crew_filter.py` | Crew-level posterior of PLUP (Kalman filter of the fatigue proxy on a grid of crew factors) |
 | `hmcwm/objectives.py` | Point-model objectives: state terms, outcome terms, candidate-contrastive and regret terms |
 | `hmcwm/evaluation.py` | Decision outcomes, candidate-effect error and regret, conformal widening, coverage and quantile loss, bootstrap, Holm |
+| `hmcwm/candidates.py` | Candidate-schedule generator of HMC-Bench and conversion of candidates to schedule tensors |
 | `hmcwm/data.py` | HMC-Bench access, cross-fitting folds, replication views, native timing events |
 | `hmcwm/preprocessing.py`, `tensors.py`, `targets.py`, `splits.py`, `layers.py`, `training.py` | Supporting utilities |
 | `scripts/train.py`, `predict.py`, `aggregate.py`, `evaluate.py` | Training, inference, ensembling and evaluation |
+| `scripts/candidates_example.py` | Generating and tensorizing the candidates of one decision point |
 
 The production simulator used to collect HMC-Bench is not part of this release.
 
