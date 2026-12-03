@@ -1,142 +1,171 @@
 # HMC-WM: Human–Machine Coupled World Model
 
-Code for the paper
+[[https://img.shields.io/badge/python-3.10%2B-blue.svg]](https://www.python.org/)
+[[https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c.svg]](https://pytorch.org/)
+[[https://img.shields.io/badge/License-MIT-green.svg]](LICENSE)
+[[https://img.shields.io/badge/Journal-JMS%20(Under%20Review]-informational.svg)]()
 
-> **A Human–Machine Coupled World Model for Fatigue-Aware Shop-Floor Scheduling in Human-Centric Manufacturing.**
-> *Journal of Manufacturing Systems* (under review).
+Official implementation of **HMC-WM**, accompanying the paper:
 
-HMC-WM predicts, for every candidate schedule evaluated at a decision point, the production progress and the
-fatigue trajectory of each worker over the next six slots, together with a calibrated predictive distribution. It
-combines
+> **A Human–Machine Coupled World Model for Fatigue-Aware Shop-Floor Scheduling in Human-Centric Manufacturing**  
+> Hao Zheng, Weiyao Cheng, Xiao Li\*, Nianmin Zhang, Jintao Xue, Yaning Zhang, and Bolun Wang  
+> *Journal of Manufacturing Systems* (Under Review)
 
-- a **schedule-conditioned relational backbone**, in which the candidate schedule rewires the commitments between
-  workers, AGVs, gantries, machines and operations slot by slot;
-- a **mechanism layer** with exposure-driven fatigue accumulation and recovery, semi-Markov operation phases and
-  anchored progress;
-- **RN-FEC**, the reference-normalized fatigue–efficiency coupling, which feeds back only the schedule-induced change
-  in efficiency relative to the decision point;
-- a **candidate-contrastive effect head**, trained on the differences between candidates of the same decision state;
-- a **stochastic rollout module** with **PLUP** (persistent latent uncertainty propagation): worker-level parameter
-  perturbations and a crew-level posterior inferred from the fatigue-proxy history, followed by conformal widening.
+---
 
-This repository contains the model, training, inference, evaluation and the statistical tests used in the paper.
-The data, the trained ensemble and all prediction files are released separately as **HMC-Bench** (see below).
+## Overview
+
+**HMC-WM** is a schedule-conditioned world model for online counterfactual evaluation in fatigue-aware shop-floor scheduling. Given observable shop-floor history and a set of candidate schedules at decision point $t$, HMC-WM predicts slot-by-slot production progress and per-worker fatigue trajectories over the lookahead horizon together with calibrated predictive distributions—without requiring pre-calibrated worker physiological parameters or retraining across downstream scheduling objectives.
+
+[assets/fig1.png]
+
+### Architecture & Core Components
+
+[assets/fig2.png]
+
+- **Schedule-conditioned typed relational backbone:** Reconfigures soft operation–resource–worker commitment graphs slot by slot under each candidate schedule $\Pi_{k,h}$ across workers, AGVs, overhead gantry cranes, machines, and operations.
+- **Hybrid human–machine dynamics layer:** Combines learned state-dependent rates with physical laws for exposure-driven fatigue accumulation and recovery, semi-Markov operation phases, anchored progress advance, and completion release.
+- **Reference-normalized fatigue–efficiency coupling (RN-FEC):** Normalizes predicted efficiency by the decision-point baseline so that only schedule-induced efficiency changes modulate task durations, preventing double counting while isolating fatigue supervision via stop-gradient.
+- **Candidate-contrastive effect head:** Applies temporal self-attention and a Transformer encoder over detached per-operation trajectories to refine within-family contrasts among competing schedules.
+- **Calibrated stochastic rollout module & PLUP:** Pairs structured slot-wise process noise with *Persistent Latent-Parameter Uncertainty Propagation (PLUP)*—combining worker-level deviations and a crew-level posterior inferred via online Kalman filtering—followed by split conformal calibration.
+
+### Key Results on HMC-Bench
+
+- **Counterfactual ranking accuracy:** Outperforms 18 learned and mechanistic predictors and 7 dispatching rules across IID and shifted regimes, cutting in-distribution progress-effect error ($\mathrm{EffMAE}$) by **29%** and selection regret by **53%** relative to the strongest baselines.
+- **Shift-robust fatigue uncertainty:** Uniquely keeps nominal 80% interval coverage above 70% for both mean (**75%**) and peak (**83%**) fatigue under worker-parameter shift, where standard uncertainty baselines drop to **5–58%** on mean fatigue.
+- **Zero-retraining generality & real-time speed:** One trained model serves priority-adaptive selection, fatigue-constrained selection, shortlist screening for existing dispatchers (**−33%** utility regret), and closed-loop rolling-horizon control, evaluating an eight-candidate family in **58 ms** per model (**3.5 s** for the 60-model ensemble) versus **1,329 s** for a single physics-simulator replication on the same workstation.
+
+This repository contains the model implementation, candidate-schedule generator, training and inference scripts, evaluation pipeline, and statistical tests. The dataset, trained ensemble weights, and released predictions are packaged separately as **HMC-Bench** (see below).
+
+---
 
 ## Installation
 
-Python ≥ 3.10 with PyTorch ≥ 2.1 (a CUDA build is recommended for training and inference).
+Requires **Python ≥ 3.10** and **PyTorch ≥ 2.1** (a CUDA-enabled PyTorch build is recommended for training and inference).
 
 ```bash
-git clone https://github.com/hzhengrd/HMC-WM.git
+git clone [https://github.com/hzhengrd/HMC-WM.git](https://github.com/hzhengrd/HMC-WM.git)
 cd HMC-WM
 pip install -r requirements.txt
 ```
 
-## Data: HMC-Bench
+---
 
-Download HMC-Bench from Zenodo (DOI: *to be added on publication*) and unpack it, e.g. to `HMC-Bench/`:
+## Dataset & Weights: HMC-Bench
 
-```
+Download **HMC-Bench** from Zenodo *(DOI to be added upon publication)* and unpack it into `HMC-Bench/`:
+
+```text
 HMC-Bench/
-├── tensors/                 train, validation and the four test conditions (.npz), native_events.npz
-├── family_table.json        split, cross-fitting fold and replications of every decision state
-├── weights/                 the 60 ensemble members (3 folds x 20 seeds) and crew_filter.json
+├── tensors/                 Train, validation, and four test splits (.npz), native_events.npz
+├── family_table.json        Split, cross-fitting fold, and replication metadata for each decision state
+├── weights/                 60 trained ensemble members (3 folds × 20 seeds) and crew_filter.json
 └── predictions/
-    ├── hmcwm/               ensemble predictions of HMC-WM (validation and test) and the conformal residuals
-    ├── ablations/<split>/   ensemble predictions of the ablated models
-    └── baselines/<split>/   predictions of the learned baselines, the dispatching rules and the digital-twin reference
+    ├── hmcwm/               Ensemble predictions of HMC-WM (validation and test) and conformal residuals
+    ├── ablations/<split>/   Ensemble predictions of all ablated variants
+    └── baselines/<split>/   Predictions of all 18 baselines, 7 dispatching rules, and the digital-twin reference
 ```
 
-Planar positions are given in a rescaled frame. Each sample is one candidate schedule of one decision state ("family": 8 candidates, 2 replications each in the
-test sets). The array layout is defined in [`hmcwm/contract.py`](hmcwm/contract.py) and documented in the HMC-Bench
-README. The four test conditions are `test_iid`, `test_parameter_ood` (shifted worker parameters),
-`test_mechanism_ood` (a different fatigue law) and `test_sensor_ood` (degraded fatigue sensing).
+Planar positions are stored in a rescaled shop-floor frame. Each decision family contains $K = 8$ distinct candidate schedules from a shared initial state ($R = 2$ replications per candidate in the test splits). Tensor layouts are defined in [`hmcwm/contract.py`](hmcwm/contract.py) and documented in the HMC-Bench README. The four test splits correspond to:
 
-## Reproducing the results
+- `test_iid` — in-distribution crews (143 families)
+- `test_parameter_ood` — worker-parameter shift / less resilient crews (48 families)
+- `test_mechanism_ood` — fatigue-mechanism shift / piecewise-quadratic law & linear recovery (48 families)
+- `test_sensor_ood` — degraded sensing / elevated occlusion and camera dropout (48 families)
 
-**1. Evaluate the released predictions** (CPU, a few minutes). This prints the point, uncertainty and ablation
-results of the paper and writes all numbers, including the bootstrap intervals and the Holm-adjusted tests, to a
-JSON file:
+---
+
+## Reproducing Paper Results
+
+### 1. Evaluate Released Predictions *(CPU, a few minutes)*
+
+Reproduces all point, uncertainty, and ablation metrics reported in the paper—including stratified family-bootstrap 95% confidence intervals and Holm-adjusted significance tests—and saves them to `results.json`:
 
 ```bash
 python scripts/evaluate.py --data HMC-Bench --out results.json
 ```
 
-**2. Regenerate the HMC-WM predictions from the released weights** (GPU). `predict.py` runs every member, including
-the feedback-off intervention and 1024 PLUP draws per member; `aggregate.py` averages the members, pools the draws and
-applies the conformal widening fitted on the validation residuals:
+### 2. Regenerate HMC-WM Predictions from Released Weights *(GPU)*
+
+`predict.py` runs each ensemble member (including the test-time RN-FEC-off intervention and $S = 1{,}024$ PLUP draws per member); `aggregate.py` averages point predictions, pools stochastic draws, and applies split conformal widening fitted on validation residuals:
 
 ```bash
 for split in validation test_iid test_parameter_ood test_mechanism_ood test_sensor_ood; do
-    python scripts/predict.py --data HMC-Bench --split $split --out member_predictions
+    python scripts/predict.py --data HMC-Bench --split "$split" --out member_predictions
 done
-python scripts/aggregate.py --data HMC-Bench --members member_predictions --out HMC-Bench/predictions/hmcwm \
+
+python scripts/aggregate.py \
+    --data HMC-Bench \
+    --members member_predictions \
+    --out HMC-Bench/predictions/hmcwm \
     --splits validation test_iid test_parameter_ood test_mechanism_ood test_sensor_ood
+
 python scripts/evaluate.py --data HMC-Bench --out results.json
 ```
 
-On one RTX 4090 a member takes about seven minutes per test split; `--members` restricts a run to a subset, so
-members can be distributed over several GPUs. On an RTX 4090 with PyTorch 2.7 the regenerated predictions are
-bit-identical to the released ones. On other GPUs the point outputs agree to about 1e-6, while the sampled rollouts
-(which contain discrete completion events) differ draw by draw but have the same distribution.
+> **Runtime & determinism note:** On a single RTX 4090, one ensemble member takes ~7 minutes per test split; pass `--members` to shard across multiple GPUs. On an RTX 4090 with PyTorch 2.7, regenerated predictions are bit-identical to the released files. Across other GPUs, point predictions agree to ~`1e-6`, while sampled rollouts (which include discrete completion events) match distributionally.
 
-**3. Retrain the ensemble** (GPU). One member trains the point model for 160 epochs (stochastic weight averaging over
-the last 40) and then the stochastic rollout module for 150 epochs:
+### 3. Retrain the Full Ensemble or Ablations *(GPU)*
+
+Each member trains the deterministic point model for 160 epochs (weight averaging over the last 40 epochs) followed by the stochastic rollout module for 150 epochs:
 
 ```bash
 for fold in 0 1 2; do
   for i in $(seq 0 19); do
     seed=$((4101 + 3*i))
-    python scripts/train.py --data HMC-Bench --fold $fold --seed $seed --out runs/coupled_f${fold}_s${seed}
+    python scripts/train.py --data HMC-Bench --fold "$fold" --seed "$seed" --out "runs/coupled_f${fold}_s${seed}"
   done
 done
+
 cp HMC-Bench/weights/crew_filter.json runs/
 python scripts/predict.py --data HMC-Bench --weights runs --split test_iid --out member_predictions
 ```
 
-The ablations of the paper are trained with `--variant` (`typed`, `typed_no_plan`, `typed_no_effect`,
-`coupled_no_relational_effect`, `coupled_no_resource`, `coupled_no_phase`, `coupled_no_feedback`).
-Training is seeded and deterministic on a given GPU and software stack; across hardware or library versions a
-retrained ensemble reproduces the reported results statistically rather than bit for bit, which is why the trained
-weights are released.
+To train any ablation variant reported in the paper, pass `--variant` with one of:
+`typed`, `typed_no_plan`, `typed_no_effect`, `coupled_no_relational_effect`, `coupled_no_resource`, `coupled_no_phase`, `coupled_no_feedback`.
 
-## Candidate schedules
+Training is seeded and deterministic on a fixed GPU and software stack; across hardware or library versions, retrained ensembles reproduce all reported results statistically rather than bit for bit, which is why the trained checkpoints are also released.
 
-`hmcwm/candidates.py` is the generator that built the eight candidate schedules of every HMC-Bench decision point and
-of the closed-loop experiments. From the dispatches that are feasible at a decision point it builds K candidates over
-a T-slot horizon that differ in the worker and transport mode assigned to a target operation, in its start time, in
-whether a fatigued worker rests first, and in which operations run concurrently (Appendix of the paper).
-`plan_tensors` converts a candidate into the schedule tensors that HMC-WM reads, so new candidate sets can be
-evaluated with the released models:
+---
+
+## Candidate-Schedule Generator
+
+[`hmcwm/candidates.py`](hmcwm/candidates.py) implements the deterministic candidate-schedule generator used in both HMC-Bench and the closed-loop rolling-horizon experiments (Appendix B of the Supplementary Material). Given dispatch feasibility and the latest fatigue-proxy readings at decision point $t$, it builds $K = 8$ deduplicated $T$-slot candidates varying worker assignment, transport mode (worker-only vs. AGV-assisted), start time, planned rest reservations, and concurrent dispatches around a target operation.
+
+`plan_tensors` converts candidate schedules into the input tensors read by HMC-WM, and `generate_with_fallback` reproduces the closed-loop rolling-horizon fallback across pool sizes of 8, 6, and 4 candidates. Run the standalone example with:
 
 ```bash
 python scripts/candidates_example.py
 ```
 
-`generate_with_fallback` reproduces the rolling-horizon use in the closed-loop experiments (no target operation first,
-then each feasible operation as target, with sets of 8, 6 and 4 candidates).
+---
 
-## Code overview
+## Repository Structure
 
-| Module | Content |
+| Module / Script | Description |
 | --- | --- |
-| `hmcwm/model.py` | HMC-WM point model: relational backbone, mechanism layer, RN-FEC, candidate-effect head, ablation variants |
+| `hmcwm/model.py` | HMC-WM point model: relational backbone, hybrid dynamics layer, RN-FEC, contrastive effect head, and ablation variants |
 | `hmcwm/stochastic.py` | Stochastic rollout module, PLUP worker-level perturbations, energy-score and replication-anchor losses |
-| `hmcwm/crew_filter.py` | Crew-level posterior of PLUP (Kalman filter of the fatigue proxy on a grid of crew factors) |
-| `hmcwm/objectives.py` | Point-model objectives: state terms, outcome terms, candidate-contrastive and regret terms |
-| `hmcwm/evaluation.py` | Decision outcomes, candidate-effect error and regret, conformal widening, coverage and quantile loss, bootstrap, Holm |
-| `hmcwm/candidates.py` | Candidate-schedule generator of HMC-Bench and conversion of candidates to schedule tensors |
-| `hmcwm/data.py` | HMC-Bench access, cross-fitting folds, replication views, native timing events |
-| `hmcwm/preprocessing.py`, `tensors.py`, `targets.py`, `splits.py`, `layers.py`, `training.py` | Supporting utilities |
-| `scripts/train.py`, `predict.py`, `aggregate.py`, `evaluate.py` | Training, inference, ensembling and evaluation |
-| `scripts/candidates_example.py` | Generating and tensorizing the candidates of one decision point |
+| `hmcwm/crew_filter.py` | Online Kalman filter over crew log-rate shifts for PLUP |
+| `hmcwm/objectives.py` | Multi-term point-model losses (state, outcome, candidate-contrastive, and regret) |
+| `hmcwm/evaluation.py` | Decision outcomes, $\mathrm{EffMAE}$, selection regret, conformal widening, coverage, quantile loss, bootstrap, and Holm tests |
+| `hmcwm/candidates.py` | Deterministic candidate-schedule generator and tensorization utilities |
+| `hmcwm/data.py` | HMC-Bench loader, cross-fitting folds, replication views, and native task-timing events |
+| `hmcwm/preprocessing.py`, `tensors.py`, `targets.py`, `splits.py`, `layers.py`, `training.py` | Core data, tensor, layer, and training utilities |
+| `scripts/train.py`, `predict.py`, `aggregate.py`, `evaluate.py` | End-to-end training, inference, ensembling, and evaluation CLI |
+| `scripts/candidates_example.py` | Example script for generating and tensorizing candidate schedules at one decision point |
 
-The production simulator used to collect HMC-Bench is not part of this release.
+*Note: Proprietary 3D industrial CAD assets and the NVIDIA Isaac Sim production simulator used to collect HMC-Bench are not part of this release.*
+
+---
 
 ## Citation
 
+If you find this code or HMC-Bench useful in your research, please cite:
+
 ```bibtex
-@article{hmcwm,
+@article{zheng2026hmcwm,
+  author  = {Zheng, Hao and Cheng, Weiyao and Li, Xiao and Zhang, Nianmin and Xue, Jintao and Zhang, Yaning and Wang, Bolun},
   title   = {A Human--Machine Coupled World Model for Fatigue-Aware Shop-Floor Scheduling in Human-Centric Manufacturing},
   journal = {Journal of Manufacturing Systems},
   year    = {2026},
@@ -144,6 +173,10 @@ The production simulator used to collect HMC-Bench is not part of this release.
 }
 ```
 
+## Acknowledgments
+
+This work was supported by the HKU Seed Fund for Collaborative Research (Ref. no. 2407102267) and the Innovation and Technology Fund (Ref. nos. TP/041/24LP and GHP/321/22SZ), with equipment support from the CI3 Lab, Department of Civil Engineering, The University of Hong Kong.
+
 ## License
 
-Released under the MIT License (see [LICENSE](LICENSE)).
+This project is released under the MIT License. See [LICENSE](LICENSE) for details.
