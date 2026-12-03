@@ -1,9 +1,12 @@
 # HMC-WM: Human–Machine Coupled World Model
 
-[[https://img.shields.io/badge/python-3.10%2B-blue.svg]](https://www.python.org/)
-[[https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c.svg]](https://pytorch.org/)
-[[https://img.shields.io/badge/License-MIT-green.svg]](LICENSE)
-[[https://img.shields.io/badge/Journal-JMS%20(Under%20Review]-informational.svg)]()
+<p>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
+  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c.svg" alt="PyTorch 2.1+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Journal-JMS%20%28Under%20Review%29-informational.svg" alt="Journal: JMS (Under Review)">
+</p>
+
 
 Official implementation of **HMC-WM**, accompanying the paper:
 
@@ -17,11 +20,11 @@ Official implementation of **HMC-WM**, accompanying the paper:
 
 **HMC-WM** is a schedule-conditioned world model for online counterfactual evaluation in fatigue-aware shop-floor scheduling. Given observable shop-floor history and a set of candidate schedules at decision point $t$, HMC-WM predicts slot-by-slot production progress and per-worker fatigue trajectories over the lookahead horizon together with calibrated predictive distributions—without requiring pre-calibrated worker physiological parameters or retraining across downstream scheduling objectives.
 
-[assets/fig1.png]
+<img src="assets/fig1.png" alt="Conceptual Overview of HMC-WM" width="100%">
 
 ### Architecture & Core Components
 
-[assets/fig2.png]
+<img src="assets/fig2.png" alt="Architecture of HMC-WM" width="100%">
 
 - **Schedule-conditioned typed relational backbone:** Reconfigures soft operation–resource–worker commitment graphs slot by slot under each candidate schedule $\Pi_{k,h}$ across workers, AGVs, overhead gantry cranes, machines, and operations.
 - **Hybrid human–machine dynamics layer:** Combines learned state-dependent rates with physical laws for exposure-driven fatigue accumulation and recovery, semi-Markov operation phases, anchored progress advance, and completion release.
