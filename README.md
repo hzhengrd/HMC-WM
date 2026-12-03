@@ -18,9 +18,9 @@ Official implementation of **HMC-WM**, accompanying the paper:
 
 ## Overview
 
-**HMC-WM** is a schedule-conditioned world model for online counterfactual evaluation in fatigue-aware shop-floor scheduling. Given observable shop-floor history and a set of candidate schedules at decision point $t$, HMC-WM predicts slot-by-slot production progress and per-worker fatigue trajectories over the lookahead horizon together with calibrated predictive distributions—without requiring pre-calibrated worker physiological parameters or retraining across downstream scheduling objectives.
-
 <img src="assets/fig1.png" alt="Conceptual Overview of HMC-WM" width="100%">
+
+**HMC-WM** is a schedule-conditioned world model for online counterfactual evaluation in fatigue-aware shop-floor scheduling. Given observable shop-floor history and a set of candidate schedules at decision point $t$, HMC-WM predicts slot-by-slot production progress and per-worker fatigue trajectories over the lookahead horizon together with calibrated predictive distributions—without requiring pre-calibrated worker physiological parameters or retraining across downstream scheduling objectives.
 
 ### Architecture & Core Components
 
